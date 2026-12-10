@@ -28,6 +28,10 @@ class CarControllerParams:
     MAX_ANGLE_RATE=10  # comfort rate limit for angle commands, in degrees per frame.
   )
 
+  # Low-speed angle command filter time constant (s) by vEgo (m/s); modeld adds it to lat_delay
+  ANGLE_FILTER_RC_BP = [5., 10., 20.]
+  ANGLE_FILTER_RC_V = [0.2, 0.1, 0.0]
+
   # More torque optimization
   # The torque is calculated based on the curvature of the road and the speed of the car and it's a percentage of the maximum torque.
   SMOOTHING_ANGLE_VEGO_MATRIX = [0, 8.5, 11, 13.8, 18]
