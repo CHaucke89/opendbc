@@ -36,6 +36,7 @@ MAX_ANGLE_CONSECUTIVE_FRAMES = 2
 CANCEL_BUTTON_DELAY_FRAMES = 10
 
 MAX_ANGLE_RATE = 10
+ASSIST_MIN_ANGLE_ERROR = 0.5  # deg, below this the error's sign is mostly noise
 ANGLE_SAFETY_BASELINE_MODEL = "KIA_EV6_2025"
 
 
@@ -44,7 +45,7 @@ def get_baseline_safety_cp():
   return CarInterface.get_non_essential_params(ANGLE_SAFETY_BASELINE_MODEL)
 
 
-def compute_torque_reduction_gain(steering_torque, v_ego, lat_active, last_gain):
+def compute_torque_reduction_gain(steering_torque, angle_error, v_ego, lat_active, last_gain):
    # ceiling = np.interp(v_ego, [0.5, 1.5], [1.0, 0.85])
    # shelf = np.interp(v_ego, [2, 11], [0.45, 0.6])
    # floor = np.interp(v_ego, [2, 22], [0.1, 0.3])
@@ -62,7 +63,11 @@ def compute_torque_reduction_gain(steering_torque, v_ego, lat_active, last_gain)
     bp2 = np.interp(v_ego, [2, 11], [125, 150])
     bp3 = np.interp(v_ego, [2, 11], [175, 275])
     bp4 = np.interp(v_ego, [2, 22], [400, 700])
-    target = np.interp(abs(steering_torque), [bp1, bp2, bp3, bp4], [ceiling, shelf, shelf, floor])
+    driver_torque = abs(steering_torque)
+    # Light torque toward the target is the driver helping; opposing or strong torque still backs off so overrides stay easy
+    if steering_torque * angle_error > 0 and abs(angle_error) > ASSIST_MIN_ANGLE_ERROR and driver_torque < bp3:
+      driver_torque = 0.
+    target = np.interp(driver_torque, [bp1, bp2, bp3, bp4], [ceiling, shelf, shelf, floor])
 
   else:
     target = 0.0
@@ -173,7 +178,8 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
       #   apply_angle = apply_steer_angle_limits_vm(apply_angle or desired_angle, self.apply_angle_last, v_ego_raw, CS.out.steeringAngleDeg, CC.latActive,
       #                                             self.params, self.BASELINE_VM)
 
-      apply_torque = compute_torque_reduction_gain(CS.out.steeringTorque, v_ego_raw, CC.latActive, self.apply_torque_last)
+      angle_error = apply_angle - CS.out.steeringAngleDeg if apply_angle is not None else 0.
+      apply_torque = compute_torque_reduction_gain(CS.out.steeringTorque, angle_error, v_ego_raw, CC.latActive, self.apply_torque_last)
       apply_steer_req = CC.latActive and apply_torque != 0
 
       # Failsafe if we detected we'd violate safety
