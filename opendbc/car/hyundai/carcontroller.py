@@ -35,14 +35,8 @@ MAX_ANGLE_CONSECUTIVE_FRAMES = 2
 # naturally on brake press. We send ~100 ms later if it fails to do so, or if we want to cancel for another reason.
 CANCEL_BUTTON_DELAY_FRAMES = 10
 
-MAX_ANGLE_RATE = 10
 ASSIST_MIN_ANGLE_ERROR = 0.5  # deg, below this the error's sign is mostly noise
 ANGLE_SAFETY_BASELINE_MODEL = "KIA_EV6_2025"
-
-
-def get_baseline_safety_cp():
-  from opendbc.car.hyundai.interface import CarInterface
-  return CarInterface.get_non_essential_params(ANGLE_SAFETY_BASELINE_MODEL)
 
 
 def compute_torque_reduction_gain(steering_torque, angle_error, v_ego, lat_active, last_gain):
@@ -134,7 +128,6 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
 
     # Vehicle model used for lateral limiting
     self.VM = VehicleModel(CP)
-    self.BASELINE_VM = VehicleModel(get_baseline_safety_cp())
     self.apply_angle_last = 0
 
     self.accel_last = 0
@@ -142,8 +135,6 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     self.car_fingerprint = CP.carFingerprint
     self.last_button_frame = 0
     self.cancel_counter = 0
-
-    self.apply_angle_last = 0
 
   def update(self, CC, CC_SP, CS, now_nanos):
     EsccCarController.update_escc(self, CS)
@@ -172,11 +163,6 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
       desired_angle = self.angle_filter.update(desired_angle)
 
       apply_angle = apply_steer_angle_limits_vm(desired_angle, self.apply_angle_last, v_ego_raw, CS.out.steeringAngleDeg, CC.latActive, self.params, self.VM)
-
-      # if we are not the baseline model, we use the baseline model for further limits to prevent a panda block since it is hardcoded for baseline model.
-      # if self.CP.carFingerprint != ANGLE_SAFETY_BASELINE_MODEL:
-      #   apply_angle = apply_steer_angle_limits_vm(apply_angle or desired_angle, self.apply_angle_last, v_ego_raw, CS.out.steeringAngleDeg, CC.latActive,
-      #                                             self.params, self.BASELINE_VM)
 
       angle_error = apply_angle - CS.out.steeringAngleDeg if apply_angle is not None else 0.
       apply_torque = compute_torque_reduction_gain(CS.out.steeringTorque, angle_error, v_ego_raw, CC.latActive, self.apply_torque_last)
