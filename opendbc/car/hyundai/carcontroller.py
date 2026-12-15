@@ -37,7 +37,7 @@ CANCEL_BUTTON_DELAY_FRAMES = 10
 
 MAX_ANGLE_RATE = 10
 ASSIST_MIN_ANGLE_ERROR = 0.5  # deg, below this the error's sign is mostly noise
-ANGLE_SAFETY_BASELINE_MODEL = "KIA_EV6_2025"
+ANGLE_SAFETY_BASELINE_MODEL = "KIA_EV9"
 
 
 def get_baseline_safety_cp():
