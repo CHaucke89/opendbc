@@ -68,7 +68,7 @@ def compute_torque_reduction_gain(steering_torque, target_angle, angle_error, v_
     # Light torque toward the target is the driver helping; opposing or strong torque still backs off so overrides stay easy
     toward_target = steering_torque * angle_error > 0 and abs(angle_error) > ASSIST_MIN_ANGLE_ERROR
     target_turning = steering_torque * target_angle > 0 and abs(target_angle) > ASSIST_MIN_TARGET_ANGLE
-    if toward_target and target_turning and driver_torque < bp3:
+    if toward_target and target_turning and driver_torque < bp2:
       driver_torque = 0.
     target = np.interp(driver_torque, [bp1, bp2, bp3, bp4], [ceiling, shelf, shelf, floor])
 
