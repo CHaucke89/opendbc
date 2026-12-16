@@ -37,6 +37,7 @@ CANCEL_BUTTON_DELAY_FRAMES = 10
 
 MAX_ANGLE_RATE = 10
 ASSIST_MIN_ANGLE_ERROR = 0.5  # deg, below this the error's sign is mostly noise
+ASSIST_MIN_TARGET_ANGLE = 3.0  #  near center the target is too small to say which way the car wants to turn
 ANGLE_SAFETY_BASELINE_MODEL = "KIA_EV9"
 
 
@@ -45,7 +46,7 @@ def get_baseline_safety_cp():
   return CarInterface.get_non_essential_params(ANGLE_SAFETY_BASELINE_MODEL)
 
 
-def compute_torque_reduction_gain(steering_torque, angle_error, v_ego, lat_active, last_gain):
+def compute_torque_reduction_gain(steering_torque, target_angle, angle_error, v_ego, lat_active, last_gain):
    # ceiling = np.interp(v_ego, [0.5, 1.5], [1.0, 0.85])
    # shelf = np.interp(v_ego, [2, 11], [0.45, 0.6])
    # floor = np.interp(v_ego, [2, 22], [0.1, 0.3])
@@ -57,7 +58,7 @@ def compute_torque_reduction_gain(steering_torque, angle_error, v_ego, lat_activ
 
   if lat_active:
     ceiling = 1.0
-    shelf = np.interp(v_ego, [2, 11], [0.6, 0.75])
+    shelf = np.interp(v_ego, [2, 11], [0.45, 0.6])
     floor = np.interp(v_ego, [2, 22], [0.2, 0.4])
     bp1 = np.interp(v_ego, [2, 11], [75, 125])
     bp2 = np.interp(v_ego, [2, 11], [125, 150])
@@ -65,7 +66,9 @@ def compute_torque_reduction_gain(steering_torque, angle_error, v_ego, lat_activ
     bp4 = np.interp(v_ego, [2, 22], [400, 700])
     driver_torque = abs(steering_torque)
     # Light torque toward the target is the driver helping; opposing or strong torque still backs off so overrides stay easy
-    if steering_torque * angle_error > 0 and abs(angle_error) > ASSIST_MIN_ANGLE_ERROR and driver_torque < bp3:
+    toward_target = steering_torque * angle_error > 0 and abs(angle_error) > ASSIST_MIN_ANGLE_ERROR
+    target_turning = steering_torque * target_angle > 0 and abs(target_angle) > ASSIST_MIN_TARGET_ANGLE
+    if toward_target and target_turning and driver_torque < bp3:
       driver_torque = 0.
     target = np.interp(driver_torque, [bp1, bp2, bp3, bp4], [ceiling, shelf, shelf, floor])
 
@@ -178,8 +181,9 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
       #   apply_angle = apply_steer_angle_limits_vm(apply_angle or desired_angle, self.apply_angle_last, v_ego_raw, CS.out.steeringAngleDeg, CC.latActive,
       #                                             self.params, self.BASELINE_VM)
 
-      angle_error = apply_angle - CS.out.steeringAngleDeg if apply_angle is not None else 0.
-      apply_torque = compute_torque_reduction_gain(CS.out.steeringTorque, angle_error, v_ego_raw, CC.latActive, self.apply_torque_last)
+      target_angle = apply_angle if apply_angle is not None else 0.
+      angle_error = target_angle - CS.out.steeringAngleDeg if apply_angle is not None else 0.
+      apply_torque = compute_torque_reduction_gain(CS.out.steeringTorque, target_angle, angle_error, v_ego_raw, CC.latActive, self.apply_torque_last)
       apply_steer_req = CC.latActive and apply_torque != 0
 
       # Failsafe if we detected we'd violate safety
