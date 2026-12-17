@@ -36,7 +36,8 @@ MAX_ANGLE_CONSECUTIVE_FRAMES = 2
 CANCEL_BUTTON_DELAY_FRAMES = 10
 
 ASSIST_MIN_ANGLE_ERROR = 0.5  # deg, below this the error's sign is mostly noise
-ANGLE_SAFETY_BASELINE_MODEL = "KIA_EV6_2025"
+ASSIST_MIN_TARGET_ANGLE = 3.0  #  near center the target is too small to say which way the car wants to turn
+ANGLE_SAFETY_BASELINE_MODEL = "KIA_EV9"
 
 
 def compute_torque_reduction_gain(steering_torque, angle_error, v_ego, lat_active, last_gain):
@@ -51,7 +52,7 @@ def compute_torque_reduction_gain(steering_torque, angle_error, v_ego, lat_activ
 
   if lat_active:
     ceiling = 1.0
-    shelf = np.interp(v_ego, [2, 11], [0.6, 0.75])
+    shelf = np.interp(v_ego, [2, 11], [0.45, 0.6])
     floor = np.interp(v_ego, [2, 22], [0.2, 0.4])
     bp1 = np.interp(v_ego, [2, 11], [75, 125])
     bp2 = np.interp(v_ego, [2, 11], [125, 150])
@@ -59,7 +60,9 @@ def compute_torque_reduction_gain(steering_torque, angle_error, v_ego, lat_activ
     bp4 = np.interp(v_ego, [2, 22], [400, 700])
     driver_torque = abs(steering_torque)
     # Light torque toward the target is the driver helping; opposing or strong torque still backs off so overrides stay easy
-    if steering_torque * angle_error > 0 and abs(angle_error) > ASSIST_MIN_ANGLE_ERROR and driver_torque < bp3:
+    toward_target = steering_torque * angle_error > 0 and abs(angle_error) > ASSIST_MIN_ANGLE_ERROR
+    target_turning = steering_torque * target_angle > 0 and abs(target_angle) > ASSIST_MIN_TARGET_ANGLE
+    if toward_target and target_turning and driver_torque < bp2:
       driver_torque = 0.
     target = np.interp(driver_torque, [bp1, bp2, bp3, bp4], [ceiling, shelf, shelf, floor])
 
