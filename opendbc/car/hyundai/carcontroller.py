@@ -59,7 +59,7 @@ def compute_torque_reduction_gain(steering_torque, target_angle, angle_error, v_
   if lat_active:
     ceiling = 1.0
     shelf = np.interp(v_ego, [2, 11], [0.45, 0.6])
-    floor = np.interp(v_ego, [2, 22], [0.2, 0.4])
+    floor = np.interp(v_ego, [2, 22], [0.1, 0.3])
     bp1 = np.interp(v_ego, [2, 11], [75, 125])
     bp2 = np.interp(v_ego, [2, 11], [125, 150])
     bp3 = np.interp(v_ego, [2, 11], [175, 275])
