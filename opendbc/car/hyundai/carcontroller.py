@@ -35,18 +35,12 @@ MAX_ANGLE_CONSECUTIVE_FRAMES = 2
 # naturally on brake press. We send ~100 ms later if it fails to do so, or if we want to cancel for another reason.
 CANCEL_BUTTON_DELAY_FRAMES = 10
 
-MAX_ANGLE_RATE = 10
 ASSIST_MIN_ANGLE_ERROR = 0.5  # deg, below this the error's sign is mostly noise
 ASSIST_MIN_TARGET_ANGLE = 3.0  #  near center the target is too small to say which way the car wants to turn
 ANGLE_SAFETY_BASELINE_MODEL = "KIA_EV9"
 
 
-def get_baseline_safety_cp():
-  from opendbc.car.hyundai.interface import CarInterface
-  return CarInterface.get_non_essential_params(ANGLE_SAFETY_BASELINE_MODEL)
-
-
-def compute_torque_reduction_gain(steering_torque, target_angle, angle_error, v_ego, lat_active, last_gain):
+def compute_torque_reduction_gain(steering_torque, angle_error, v_ego, lat_active, last_gain):
    # ceiling = np.interp(v_ego, [0.5, 1.5], [1.0, 0.85])
    # shelf = np.interp(v_ego, [2, 11], [0.45, 0.6])
    # floor = np.interp(v_ego, [2, 22], [0.1, 0.3])
@@ -137,7 +131,6 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
 
     # Vehicle model used for lateral limiting
     self.VM = VehicleModel(CP)
-    self.BASELINE_VM = VehicleModel(get_baseline_safety_cp())
     self.apply_angle_last = 0
 
     self.accel_last = 0
@@ -145,8 +138,6 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     self.car_fingerprint = CP.carFingerprint
     self.last_button_frame = 0
     self.cancel_counter = 0
-
-    self.apply_angle_last = 0
 
   def update(self, CC, CC_SP, CS, now_nanos):
     EsccCarController.update_escc(self, CS)
@@ -176,14 +167,8 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
 
       apply_angle = apply_steer_angle_limits_vm(desired_angle, self.apply_angle_last, v_ego_raw, CS.out.steeringAngleDeg, CC.latActive, self.params, self.VM)
 
-      # if we are not the baseline model, we use the baseline model for further limits to prevent a panda block since it is hardcoded for baseline model.
-      # if self.CP.carFingerprint != ANGLE_SAFETY_BASELINE_MODEL:
-      #   apply_angle = apply_steer_angle_limits_vm(apply_angle or desired_angle, self.apply_angle_last, v_ego_raw, CS.out.steeringAngleDeg, CC.latActive,
-      #                                             self.params, self.BASELINE_VM)
-
-      target_angle = apply_angle if apply_angle is not None else 0.
-      angle_error = target_angle - CS.out.steeringAngleDeg if apply_angle is not None else 0.
-      apply_torque = compute_torque_reduction_gain(CS.out.steeringTorque, target_angle, angle_error, v_ego_raw, CC.latActive, self.apply_torque_last)
+      angle_error = apply_angle - CS.out.steeringAngleDeg if apply_angle is not None else 0.
+      apply_torque = compute_torque_reduction_gain(CS.out.steeringTorque, angle_error, v_ego_raw, CC.latActive, self.apply_torque_last)
       apply_steer_req = CC.latActive and apply_torque != 0
 
       # The panda only accepts an inactive request here; the last gain is kept so steering doesn't ramp up from 0 afterwards
