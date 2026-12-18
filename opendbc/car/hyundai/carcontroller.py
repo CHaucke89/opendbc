@@ -186,7 +186,7 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
       apply_torque = compute_torque_reduction_gain(CS.out.steeringTorque, target_angle, angle_error, v_ego_raw, CC.latActive, self.apply_torque_last)
       apply_steer_req = CC.latActive and apply_torque != 0
 
-      # Failsafe if we detected we'd violate safety
+      # The panda only accepts an inactive request here; the last gain is kept so steering doesn't ramp up from 0 afterwards
       if apply_angle is None:
         apply_torque = self.apply_torque_last
         apply_angle = CS.out.steeringAngleDeg
@@ -232,7 +232,7 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
 
     # *** CAN/CAN FD specific ***
     if self.CP.flags & HyundaiFlags.CANFD:
-      can_sends.extend(self.create_canfd_msgs(CC.latActive, apply_torque, set_speed_in_units, accel,
+      can_sends.extend(self.create_canfd_msgs(apply_steer_req, apply_torque, set_speed_in_units, accel,
                                               stopping, hud_control, CS, CC))
       can_sends.extend(CcncCarController.update_ccnc(self, CS, CC))
     else:
@@ -313,7 +313,8 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     if self.lfa_alt_steering:
       can_sends.append(create_lfa_alt(self.packer, self.CAN, apply_steer_req, self.apply_angle_last, apply_torque))
     else:
-      can_sends.extend(hyundaicanfd.create_steering_messages(self.packer, self.CP, self.CP_SP, self.CAN, CC.enabled, apply_steer_req, apply_torque,
+      can_sends.extend(hyundaicanfd.create_steering_messages(self.packer, self.CP, self.CP_SP, self.CAN, CC.enabled, CC.latActive,
+                                                             apply_steer_req, apply_torque,
                                                              self.apply_angle_last, self.lkas_icon))
 
     # prevent LFA from activating on LKA steering cars by sending "no lane lines detected" to ADAS ECU
