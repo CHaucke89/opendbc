@@ -60,6 +60,9 @@ class TestAngleFailsafe(unittest.TestCase):
       # 150 deg at 15 m/s is past the lateral accel limit by far more than one jerk step, and under the LFA_ALT 175 deg cap
       self.assertEqual(self._run(CI, 15., 150.), 0, car_name)
       self.assertEqual(self._run(CI, 15., 0.), 0, car_name)
+      # the panda clamps the measured angle to the max angle before comparing
+      for wheel_angle in (265., -265.):
+        self.assertEqual(self._run(CI, 15., wheel_angle), 0, (car_name, wheel_angle))
 
 
 if __name__ == "__main__":

@@ -189,7 +189,7 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
       # The panda only accepts an inactive request here; the last gain is kept so steering doesn't ramp up from 0 afterwards
       if apply_angle is None:
         apply_torque = self.apply_torque_last
-        apply_angle = CS.out.steeringAngleDeg
+        apply_angle = float(np.clip(CS.out.steeringAngleDeg, -self.params.ANGLE_LIMITS.STEER_ANGLE_MAX, self.params.ANGLE_LIMITS.STEER_ANGLE_MAX))
         apply_steer_req = False
 
       # After we've used the last angle wherever we needed it, we now update it.
