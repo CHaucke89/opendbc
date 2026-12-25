@@ -162,6 +162,7 @@ static bool hyundai_canfd_tx_hook(const CANPacket_t *msg) {
     .max_angle = 1767,
     .angle_deg_to_can = 10,
     .frequency = 100U,
+    .raised_lateral_limits = safety_setup.hyundai_canfd_raised_lateral_limits,
   };
 
   // the MDPS faults when LFA_ALT requests more than ~175 deg
@@ -169,6 +170,7 @@ static bool hyundai_canfd_tx_hook(const CANPacket_t *msg) {
     .max_angle = 1750,
     .angle_deg_to_can = 10,
     .frequency = 100U,
+    .raised_lateral_limits = safety_setup.hyundai_canfd_raised_lateral_limits,
   };
 
   // Per-vehicle angle steering params, resolved at init from safety_param_sp
@@ -355,6 +357,7 @@ static safety_config hyundai_canfd_init(uint16_t param) {
   safety_setup.hyundai_canfd_lka_steer_msg_alt = GET_FLAG(param, HYUNDAI_PARAM_CANFD_LKA_STEER_MSG_ALT);
   safety_setup.hyundai_canfd_angle_steering = GET_FLAG(safety_setup.current_safety_param_sp, HYUNDAI_PARAM_SP_CANFD_ANGLE_STEERING);
   safety_setup.hyundai_canfd_angle_model_id = hyundai_get_angle_model_id(safety_setup.current_safety_param_sp);
+  safety_setup.hyundai_canfd_raised_lateral_limits = GET_FLAG(safety_setup.current_safety_param_sp, HYUNDAI_PARAM_SP_RAISED_LATERAL_LIMITS);
   safety_setup.hyundai_canfd_lfa_alt_steer = GET_FLAG(safety_setup.current_safety_param_sp, HYUNDAI_PARAM_SP_CANFD_LFA_ALT_STEER) &&
                                              safety_setup.hyundai_canfd_angle_steering && !safety_setup.hyundai_canfd_lka_steer_msg &&
                                              safety_setup.hyundai_camera_scc && safety_setup.hyundai_ccnc;

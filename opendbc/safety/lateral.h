@@ -7,7 +7,11 @@
 static uint32_t safety_ts;
 
 // ISO 11270
-static const float ISO_LATERAL_ACCEL = 4.1f;  // m/s^2
+static const float ISO_LATERAL_ACCEL = 3.0f;  // m/s^2
+
+// Opt-in limits, must match car/lateral.py. The accel is past ISO 11270
+static const float RAISED_LATERAL_ACCEL = 4.1f;  // m/s^2
+static const float RAISED_LATERAL_JERK = 5.0f;  // m/s^3
 
 static const float EARTH_G = 9.81f;
 static const float AVERAGE_ROAD_ROLL = 0.06f;  // ~3.4 degrees, 6% superelevation
@@ -372,9 +376,11 @@ static bool steer_angle_cmd_checks_vm(int desired_angle, bool steer_control_enab
   // TODO: remove the inaccurate breakpoint angle limiting function above and always use this one
 
   // Highway curves are rolled in the direction of the turn, add tolerance to compensate
-  const float MAX_LATERAL_ACCEL = ISO_LATERAL_ACCEL + (EARTH_G * AVERAGE_ROAD_ROLL);  // ~3.6 m/s^2
+  const float base_lateral_accel = limits.raised_lateral_limits ? RAISED_LATERAL_ACCEL : ISO_LATERAL_ACCEL;
+  const float MAX_LATERAL_ACCEL = base_lateral_accel + (EARTH_G * AVERAGE_ROAD_ROLL);  // ~3.6 m/s^2, ~4.7 raised
   // Lower than ISO 11270 lateral jerk limit, which is 5.0 m/s^3
-  const float MAX_LATERAL_JERK = 5.0f + (EARTH_G * AVERAGE_ROAD_ROLL);  // ~3.6 m/s^3
+  const float base_lateral_jerk = limits.raised_lateral_limits ? RAISED_LATERAL_JERK : 3.0f;
+  const float MAX_LATERAL_JERK = base_lateral_jerk + (EARTH_G * AVERAGE_ROAD_ROLL);  // ~3.6 m/s^3, ~5.6 raised
 
   const float fudged_speed = safety_max_float(vehicle_speed_ms(safety.vehicle_speed.min) - 1.0f, 1.0f);
   const float curvature_factor = get_curvature_factor(fudged_speed, params);

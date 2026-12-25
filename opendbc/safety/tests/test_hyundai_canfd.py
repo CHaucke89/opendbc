@@ -12,7 +12,8 @@ from opendbc.car.vehicle_model import VehicleModel, calc_slip_factor
 import opendbc.safety.tests.common as common
 from opendbc.safety.tests.common import away_round, round_speed
 from opendbc.safety.tests.libsafety import libsafety_py
-from opendbc.car.lateral import get_max_angle_delta_vm, get_max_angle_vm, AngleSteeringLimitsVM
+from opendbc.car.lateral import get_max_angle_delta_vm, get_max_angle_vm, AngleSteeringLimitsVM, MAX_LATERAL_ACCEL, MAX_LATERAL_JERK, \
+                                MAX_RAISED_LATERAL_ACCEL, MAX_RAISED_LATERAL_JERK
 from opendbc.car.hyundai.interface import CarInterface
 import opendbc.safety.tests.hyundai_common as hyundai_common
 
@@ -244,6 +245,33 @@ class TestHyundaiCanfdAngleSteering(TestHyundaiCanfdBase, common.AngleSteeringSa
         # at low speeds max angle is above 360, so adding 1 has no effect
         should_tx = abs(max_angle_raw) >= self.STEER_ANGLE_MAX
         self.assertEqual(should_tx, self._tx(self._angle_cmd_msg(max_angle, True)), f"should_tx: {should_tx}, max_angle: {max_angle}, speed: {speed}")
+
+  @parameterized("car_name", sorted(PLATFORMS))
+  def test_raised_lateral_limits(self, car_name):
+    limits = self.get_angle_limits(car_name)
+    vm = self.get_vm(car_name)
+    param_sp = self.SAFETY_PARAM_SP | encode_angle_model_id(ANGLE_STEERING_MODEL_BY_CAR.get(car_name, 0))
+    for flag, max_accel, max_jerk in ((0, MAX_LATERAL_ACCEL, MAX_LATERAL_JERK),
+                                      (HyundaiSafetyFlagsSP.RAISED_LATERAL_LIMITS, MAX_RAISED_LATERAL_ACCEL, MAX_RAISED_LATERAL_JERK)):
+      self._safety_param_sp = param_sp | flag
+      self._reset_safety_hooks()
+      limits.ANGLE_LIMITS = AngleSteeringLimitsVM(360, MAX_LATERAL_ACCEL=max_accel, MAX_LATERAL_JERK=max_jerk)
+      for sign in (-1, 1):
+        for can_offset, should_tx in ((0, True), (6, False)):
+          for speed in (12., 20., 30.):
+            self.safety.set_controls_allowed(True)
+            self._reset_speed_measurement(speed + 1)  # safety fudges the speed
+            angle = round_angle(get_max_angle_vm(speed, vm, limits), can_offset) * sign
+            self.safety.set_desired_angle_last(round(angle * self.DEG_TO_CAN))
+            self.assertEqual(should_tx, self._tx(self._angle_cmd_msg(angle, True)), (flag, speed, sign, angle))
+
+          # the two jerk limits are only a few CAN units apart at higher speeds
+          for speed in (5., 8.):
+            self.safety.set_controls_allowed(True)
+            self._reset_speed_measurement(speed + 1)
+            self.safety.set_desired_angle_last(0)
+            angle_delta = round_angle(get_max_angle_delta_vm(speed, vm, limits), can_offset) * sign
+            self.assertEqual(should_tx, self._tx(self._angle_cmd_msg(angle_delta, True)), (flag, speed, sign, angle_delta))
 
   @parameterized("car_name", sorted(PLATFORMS))
   def test_lateral_jerk_limit(self, car_name):

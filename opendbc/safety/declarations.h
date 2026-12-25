@@ -142,6 +142,7 @@ typedef struct {
   const struct lookup_t angle_rate_up_lookup;
   const struct lookup_t angle_rate_down_lookup;
   const uint32_t frequency;              // Hz
+  const bool raised_lateral_limits;      // use RAISED_LATERAL_ACCEL and RAISED_LATERAL_JERK
 } AngleSteeringLimits;
 
 typedef struct {
@@ -427,6 +428,7 @@ typedef struct {
   bool hyundai_ccnc;
   bool hyundai_canfd_angle_steering;
   bool hyundai_canfd_lfa_alt_steer;
+  bool hyundai_canfd_raised_lateral_limits;
   uint8_t hyundai_canfd_angle_model_id;
 
   bool subaru_stop_and_go;

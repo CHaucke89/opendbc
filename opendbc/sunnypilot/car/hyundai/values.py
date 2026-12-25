@@ -17,6 +17,7 @@ class HyundaiSafetyFlagsSP:
   CCNC = 16
   CANFD_LFA_ALT_STEER = 64
   CANFD_ANGLE_STEERING = 128
+  RAISED_LATERAL_LIMITS = 256
 
 
 # Angle steering vehicle model IDs — encoded in safety_param_sp bits [11:14]. Bit 15 stays unused: CarParamsSP.safetyParam is Int16.
@@ -79,3 +80,4 @@ class HyundaiFlagsSP(IntFlag):
   CCNC = 2 ** 11
   CANFD_LFA_ALT_STEER = 2 ** 13  # angle steering straight to the MDPS on LFA_ALT, no ADAS ECU in between
   CANFD_ANGLE_STEERING = 2 ** 14
+  RAISED_LATERAL_LIMITS = 2 ** 15  # angle limits use RAISED_LATERAL_ACCEL and RAISED_LATERAL_JERK

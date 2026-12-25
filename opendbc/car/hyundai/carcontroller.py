@@ -1,10 +1,13 @@
+from dataclasses import replace
+
 import numpy as np
 from opendbc.car.vehicle_model import VehicleModel
 from opendbc.car.common.filter_simple import FirstOrderFilter
 
 from opendbc.can import CANPacker
 from opendbc.car import Bus, DT_CTRL, make_tester_present_msg, structs, rate_limit
-from opendbc.car.lateral import apply_driver_steer_torque_limits, common_fault_avoidance, apply_steer_angle_limits_vm
+from opendbc.car.lateral import MAX_RAISED_LATERAL_ACCEL, MAX_RAISED_LATERAL_JERK, apply_driver_steer_torque_limits, common_fault_avoidance, \
+                                apply_steer_angle_limits_vm
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.hyundai import hyundaicanfd, hyundaican
 from opendbc.car.hyundai.hyundaicanfd import CanBus
@@ -131,6 +134,9 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     self.params = CarControllerParams(CP)
     if self.lfa_alt_steering:
       self.params.ANGLE_LIMITS = LFA_ALT_ANGLE_LIMITS
+    if CP_SP.flags & HyundaiFlagsSP.RAISED_LATERAL_LIMITS:
+      self.params.ANGLE_LIMITS = replace(self.params.ANGLE_LIMITS, MAX_LATERAL_ACCEL=MAX_RAISED_LATERAL_ACCEL,
+                                         MAX_LATERAL_JERK=MAX_RAISED_LATERAL_JERK)
     self.packer = CANPacker(dbc_names[Bus.pt])
     self.angle_limit_counter = 0
     self.angle_filter = FirstOrderFilter(0.0, 0.2, DT_CTRL)

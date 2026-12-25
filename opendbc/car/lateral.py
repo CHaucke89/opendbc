@@ -7,15 +7,21 @@ from opendbc.car.vehicle_model import VehicleModel
 FRICTION_THRESHOLD = 0.2
 
 # - ISO 11270
-ISO_LATERAL_ACCEL = 4.1  # m/s^2
+ISO_LATERAL_ACCEL = 3.0  # m/s^2
 ISO_LATERAL_JERK = 5.0  # m/s^3
+
+# Opt-in limits, must match safety/lateral.h. The accel is past ISO 11270
+RAISED_LATERAL_ACCEL = 4.1  # m/s^2
+RAISED_LATERAL_JERK = 5.0  # m/s^3
 
 # - Common angle/curvature safety limits
 # Add extra tolerance for average banked road since safety doesn't have the roll
 AVERAGE_ROAD_ROLL = 0.06  # ~3.4 degrees, 6% superelevation. higher actual roll lowers lateral acceleration
 MAX_LATERAL_ACCEL = ISO_LATERAL_ACCEL + (ACCELERATION_DUE_TO_GRAVITY * AVERAGE_ROAD_ROLL)  # ~3.6 m/s^2
+MAX_RAISED_LATERAL_ACCEL = RAISED_LATERAL_ACCEL + (ACCELERATION_DUE_TO_GRAVITY * AVERAGE_ROAD_ROLL)  # ~4.7 m/s^2
 # Lower than ISO 11270 lateral jerk limit (5.0 m/s^3) with bank tolerance, matches safety MAX_LATERAL_JERK
-MAX_LATERAL_JERK = ISO_LATERAL_JERK + (ACCELERATION_DUE_TO_GRAVITY * AVERAGE_ROAD_ROLL)  # ~3.6 m/s^3
+MAX_LATERAL_JERK = 3.0 + (ACCELERATION_DUE_TO_GRAVITY * AVERAGE_ROAD_ROLL)  # ~3.6 m/s^3
+MAX_RAISED_LATERAL_JERK = RAISED_LATERAL_JERK + (ACCELERATION_DUE_TO_GRAVITY * AVERAGE_ROAD_ROLL)  # ~5.6 m/s^3
 
 
 # TODO: deprecate in favor of vehicle-model-based limiting
