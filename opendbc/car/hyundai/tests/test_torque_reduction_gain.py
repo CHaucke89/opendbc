@@ -13,14 +13,16 @@ def settle(steering_torque, target_angle, angle_error, v_ego=15., lat_active=Tru
 class TestTorqueReductionGain(unittest.TestCase):
   @parameterized("case, steering_torque, target_angle, angle_error, expected", [
     ("no torque", 0, 10.0, 5.0, 1.0),
-    ("light torque toward target", 200, 10.0, 5.0, 1.0),
-    ("light torque toward target, right", -200, -10.0, -5.0, 1.0),
-    ("light torque against target", 200, -10.0, -5.0, 0.5),
-    ("light torque, error within noise", 200, 10.0, 0.3, 0.5),
-    ("light torque, target near center", 200, 1.0, 5.0, 0.5),
-    ("light torque, target turning the other way", 200, -10.0, 5.0, 0.5),
-    ("strong torque toward target", 600, 10.0, 5.0, 0.328),
-    ("strong torque against target", 600, -10.0, -5.0, 0.328),
+    ("light torque toward target", 140, 10.0, 5.0, 1.0),
+    ("light torque toward target, right", -140, -10.0, -5.0, 1.0),
+    ("light torque against target", 140, -10.0, -5.0, 0.76),
+    ("light torque, error within noise", 140, 10.0, 0.3, 0.76),
+    ("light torque, target near center", 140, 1.0, 5.0, 0.76),
+    ("light torque, target turning the other way", 140, -10.0, 5.0, 0.76),
+    ("medium torque toward target", 200, 10.0, 5.0, 0.6),
+    ("medium torque against target", 200, -10.0, -5.0, 0.6),
+    ("strong torque toward target", 600, 10.0, 5.0, 0.228),
+    ("strong torque against target", 600, -10.0, -5.0, 0.228),
   ])
   def test_settled_gain(self, case, steering_torque, target_angle, angle_error, expected):
     self.assertAlmostEqual(settle(steering_torque, target_angle, angle_error), expected, places=3)
