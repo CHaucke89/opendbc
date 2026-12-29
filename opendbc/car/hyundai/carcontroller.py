@@ -65,8 +65,8 @@ def compute_torque_reduction_gain(steering_torque, target_angle, angle_error, v_
   release_rate = GAIN_RATE
   if lat_active:
     ceiling = 1.0
-    shelf = np.interp(v_ego, [2, 11], [0.45, 0.6])
-    floor = np.interp(v_ego, [2, 22], [0.1, 0.3])
+    shelf = np.interp(v_ego, [2, 11], [0.4, 0.5])
+    floor = np.interp(v_ego, [2, 15], [0.1, 0.33])
     bp1 = np.interp(v_ego, [2, 11], [75, 125])
     bp2 = np.interp(v_ego, [2, 11], [125, 150])
     bp3 = np.interp(v_ego, [2, 11], [175, 275])
@@ -79,7 +79,7 @@ def compute_torque_reduction_gain(steering_torque, target_angle, angle_error, v_
       if stalled:
         # The EPS won't turn further and holds against the driver, so let go quickly
         release_rate = STALL_RELEASE_GAIN_RATE
-      elif driver_torque < bp2:
+      elif driver_torque < bp3:
         driver_torque = 0.
     target = np.interp(driver_torque, [bp1, bp2, bp3, bp4], [ceiling, shelf, shelf, floor])
 
