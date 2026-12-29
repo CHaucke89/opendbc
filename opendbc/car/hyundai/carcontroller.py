@@ -21,6 +21,7 @@ from opendbc.sunnypilot.car.hyundai.lfa_alt import LFA_ALT_ANGLE_LIMITS, create_
 from opendbc.sunnypilot.car.hyundai.longitudinal.controller import LongitudinalController
 from opendbc.sunnypilot.car.hyundai.lead_data_ext import LeadDataCarController
 from opendbc.sunnypilot.car.hyundai.mads import MadsCarController
+from opendbc.sunnypilot.car.hyundai.steering_stall import SteeringStall
 from opendbc.sunnypilot.car.hyundai.values import HyundaiFlagsSP
 
 VisualAlert = structs.CarControl.HUDControl.VisualAlert
@@ -41,6 +42,8 @@ CANCEL_BUTTON_DELAY_FRAMES = 10
 MAX_ANGLE_RATE = 10
 ASSIST_MIN_ANGLE_ERROR = 0.5  # deg, below this the error's sign is mostly noise
 ASSIST_MIN_TARGET_ANGLE = 3.0  #  near center the target is too small to say which way the car wants to turn
+GAIN_RATE = 0.020
+STALL_RELEASE_GAIN_RATE = 0.060  # largest step between 0xCB messages seen on an EV9 without an MDPS fault
 ANGLE_SAFETY_BASELINE_MODEL = "KIA_EV9"
 
 
@@ -49,7 +52,7 @@ def get_baseline_safety_cp():
   return CarInterface.get_non_essential_params(ANGLE_SAFETY_BASELINE_MODEL)
 
 
-def compute_torque_reduction_gain(steering_torque, target_angle, angle_error, v_ego, lat_active, last_gain):
+def compute_torque_reduction_gain(steering_torque, target_angle, angle_error, v_ego, lat_active, last_gain, stalled=False):
    # ceiling = np.interp(v_ego, [0.5, 1.5], [1.0, 0.85])
    # shelf = np.interp(v_ego, [2, 11], [0.45, 0.6])
    # floor = np.interp(v_ego, [2, 22], [0.1, 0.3])
@@ -59,6 +62,7 @@ def compute_torque_reduction_gain(steering_torque, target_angle, angle_error, v_
    # bp4 = np.interp(v_ego, [2, 22], [400, 700])
    # target = np.interp(abs(steering_torque), [bp1, bp2, bp3, bp4], [ceiling, shelf, shelf, floor])
 
+  release_rate = GAIN_RATE
   if lat_active:
     ceiling = 1.0
     shelf = np.interp(v_ego, [2, 11], [0.45, 0.6])
@@ -71,13 +75,17 @@ def compute_torque_reduction_gain(steering_torque, target_angle, angle_error, v_
     # Light torque toward the target is the driver helping; opposing or strong torque still backs off so overrides stay easy
     toward_target = steering_torque * angle_error > 0 and abs(angle_error) > ASSIST_MIN_ANGLE_ERROR
     target_turning = steering_torque * target_angle > 0 and abs(target_angle) > ASSIST_MIN_TARGET_ANGLE
-    if toward_target and target_turning and driver_torque < bp2:
-      driver_torque = 0.
+    if toward_target and target_turning:
+      if stalled:
+        # The EPS won't turn further and holds against the driver, so let go quickly
+        release_rate = STALL_RELEASE_GAIN_RATE
+      elif driver_torque < bp2:
+        driver_torque = 0.
     target = np.interp(driver_torque, [bp1, bp2, bp3, bp4], [ceiling, shelf, shelf, floor])
 
   else:
     target = 0.0
-  gain = rate_limit(target, last_gain, -0.020, 0.020)
+  gain = rate_limit(target, last_gain, -release_rate, GAIN_RATE)
   return round(gain / 0.004) * 0.004
 
 
@@ -145,6 +153,7 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     self.VM = VehicleModel(CP)
     self.BASELINE_VM = VehicleModel(get_baseline_safety_cp())
     self.apply_angle_last = 0
+    self.steering_stall = SteeringStall()
 
     self.accel_last = 0
     self.apply_torque_last = 0
@@ -189,7 +198,9 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
 
       target_angle = apply_angle if apply_angle is not None else 0.
       angle_error = target_angle - CS.out.steeringAngleDeg if apply_angle is not None else 0.
-      apply_torque = compute_torque_reduction_gain(CS.out.steeringTorque, target_angle, angle_error, v_ego_raw, CC.latActive, self.apply_torque_last)
+      stalled = self.steering_stall.update(target_angle, CS.out.steeringAngleDeg, CS.out.steeringRateDeg, CC.latActive)
+      apply_torque = compute_torque_reduction_gain(CS.out.steeringTorque, target_angle, angle_error, v_ego_raw, CC.latActive, self.apply_torque_last,
+                                                   stalled)
       apply_steer_req = CC.latActive and apply_torque != 0
 
       # The panda only accepts an inactive request here; the last gain is kept so steering doesn't ramp up from 0 afterwards
