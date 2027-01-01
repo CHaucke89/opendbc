@@ -50,4 +50,5 @@ class TestTorqueReductionGain(unittest.TestCase):
     self.assertEqual(settle(0, 176.7, 37., v_ego=5., stalled=True), 1.0)
 
   def test_stalled_ramp_up_is_unchanged(self):
-    self.assertAlmostEqual(compute_torque_reduction_gain(0, 176.7, 37., 5., True, 0.14, stalled=True), 0.16, places=3)
+    # Light torque toward the target, since hands off never reaches the stalled rate
+    self.assertAlmostEqual(compute_torque_reduction_gain(50, 176.7, 37., 5., True, 0.14, stalled=True), 0.16, places=3)
